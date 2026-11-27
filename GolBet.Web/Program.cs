@@ -8,7 +8,7 @@ using GolBet.Services.Mapping;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using System.Globalization;
-
+using Serilog;
 
 var culture = new CultureInfo("es-CO");
 // Dates in Spanish; numbers neutral so model binding reads "2.5" correctly
@@ -19,6 +19,9 @@ CultureInfo.DefaultThreadCurrentCulture = culture;
 CultureInfo.DefaultThreadCurrentUICulture = culture;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Host.UseSerilog((context, config) =>
+    config.ReadFrom.Configuration(context.Configuration));
 
 builder.Services.AddControllersWithViews();
 
@@ -69,17 +72,17 @@ using (var scope = app.Services.CreateScope())
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Home/Error");
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
-    app.UseHsts();
+    app.UseExceptionHandler("/Error/General");
 }
 
+// Status codes without a body (404 and friends): re-execute 
+// the pipeline against our ErrorController 
+app.UseStatusCodePagesWithReExecute("/Error/{0}");
 app.UseHttpsRedirection();
 app.UseStaticFiles();
-
+app.UseSerilogRequestLogging();
 app.UseRouting();
-
-app.UseAuthentication();   // who are you?  (reads the cookie, builds User)
+app.UseAuthentication();
 app.UseAuthorization();    // may you do this?  (evaluates [Authorize])
 
 app.MapControllerRoute(
